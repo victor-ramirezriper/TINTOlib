@@ -1,0 +1,29 @@
+﻿Dataset,Dataset_Real,Valor_Baseline_%,Valor_DL_%,Diferencia_DL_menos_Baseline_pp,Ganador_Calculado,Mejor_Baseline,Arquitectura_Ganadora_DL,Mejor_Metodo_TINTO
+BASE_24,TCGA_InfoWithGrade_Original,71.27794,92.30830,21.03036,Deep Learning,MLP_Clasico,EfficientNet-B0,REFINED
+BASE_19,National_Poll_on_Healthy_Aging_(NPHA)_Original,53.71102,57.48953,3.77851,Deep Learning,MLP_Clasico,ResNet18,FOTOMICS
+BASE_14,Hepatitis_C_Virus_(HCV)_for_Egyptian_patients_Original,50.62868,51.88888,1.26020,Deep Learning,SVM,ResNet18,SUPERTML
+BASE_1,AIDS_Clinical_Trials_Group_Study_175_Original,93.04749,94.01743,0.96994,Deep Learning,Random_Forest,ResNet18,REFINED
+BASE_17,Ionosphere_Original,97.87077,98.39590,0.52513,Deep Learning,Random_Forest,ResNet18,BARGRAPH
+BASE_11,Estimation_of_Obesity_Levels_Based_On_Eating_Habits_and_Physical_Condition_Original,99.47958,99.71993,0.24035,Deep Learning,Random_Forest,EfficientNet-B0,BARGRAPH
+BASE_25,Thyroid_Diff_Original,98.47855,98.58717,0.10862,Deep Learning,SVM,EfficientNet-B0,BIE
+BASE_21,Pen-Based_Recognition_of_Handwritten_Digits,99.96741,99.98000,0.01259,Deep Learning,MLP_Clasico,EfficientNet-B0,BARGRAPH
+BASE_28,Website_Phishing_Original,96.98782,96.99032,0.00250,Empate,Random_Forest,ResNet18,BARGRAPH
+BASE_22,Risk_Factor_Prediction_of_Chronic_Kidney_Disease_Original,100.00000,100.00000,0.00000,Empate,Random_Forest,EfficientNet-B0,TINTO
+BASE_9,Default_of_Credit_Card_Clients_Original,77.12708,77.12000,-0.00708,Empate,MLP_Clasico,EfficientNet-B0,SUPERTML
+BASE_4,Chess_(King-Rook_vs._King-Pawn)_Original,99.88081,99.84940,-0.03141,Tabular,MLP_Clasico,EfficientNet-B0,SUPERTML
+BASE_5,"Connectionist_Bench_(Sonar,_Mines_vs._Rocks)_Original",93.48866,93.18286,-0.30580,Tabular,SVM,ResNet18,COMBINATION
+BASE_3,Breast_Cancer_Wisconsin_(Diagnostic)_Original,99.50517,99.10000,-0.40517,Tabular,SVM,ResNet18,BARGRAPH
+BASE_27,Waveform_Database_Generator_(Version_1)_Original,97.41055,96.87327,-0.53728,Tabular,MLP_Clasico,ResNet18,TINTO
+BASE_15,Image_Segmentation_Original,99.31878,98.74339,-0.57540,Tabular,Random_Forest,ResNet18,COMBINATION
+BASE_10,Early_Stage_Diabetes_Risk_Prediction_Original,99.85156,98.98438,-0.86719,Tabular,Random_Forest,ResNet18,BARGRAPH
+BASE_6,Contraceptive_Method_Choice_Original,72.70520,71.75537,-0.94983,Tabular,MLP_Clasico,ResNet18,REFINED
+BASE_23,Statlog_(German_Credit_Data)_Original,78.37619,76.50238,-1.87381,Tabular,Random_Forest,ResNet18,BARGRAPH
+BASE_8,DARWIN_Original,95.50942,93.17186,-2.33756,Tabular,Random_Forest,EfficientNet-B0,DEEPINSIGHT
+BASE_7,Cryotherapy_Original,97.87654,94.27778,-3.59877,Tabular,Random_Forest,EfficientNet-B0,FOTOMICS
+BASE_18,Maternal_Health_Risk_Original,95.77817,91.03882,-4.73935,Tabular,Random_Forest,EfficientNet-B0,BIE
+BASE_16,Immunotherapy_Original,76.53571,70.31746,-6.21825,Tabular,Random_Forest,ResNet18,COMBINATION
+BASE_20,non-verbal-tourist_Original,97.40622,90.41260,-6.99362,Tabular,Random_Forest,ResNet18,BARGRAPH
+BASE_12,Fertility_Original,77.77778,70.71895,-7.05882,Tabular,MLP_Clasico,ResNet18,DEEPINSIGHT
+BASE_13,heart_failure_clinical_records_dataset_Original,90.19401,74.58585,-15.60817,Tabular,Random_Forest,EfficientNet-B0,COMBINATION
+BASE_2,Balance_Scale_Original,99.13928,82.94211,-16.19717,Tabular,SVM,ResNet18,DISTANCEMATRIX
+BASE_26,User_Knowledge_Modeling_Original,98.48369,72.26408,-26.21961,Tabular,MLP_Clasico,ResNet18,BIE

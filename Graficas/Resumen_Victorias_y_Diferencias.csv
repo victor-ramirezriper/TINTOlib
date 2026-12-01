@@ -1,0 +1,4 @@
+﻿Metrica,Victorias_Tabular,Victorias_DL,Empates,Total_Datasets,Mediana_Diferencia_pp
+Accuracy,21,6,1,28,-1.87080
+F1-macro,21,6,1,28,-1.69888
+ROC-AUC,17,8,3,28,-0.47122

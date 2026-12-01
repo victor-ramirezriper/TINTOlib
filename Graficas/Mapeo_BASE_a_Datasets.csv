@@ -1,0 +1,29 @@
+﻿Alias,Dataset_Real,Instancias,Features,Num_Clases,Categoria,Desbalance
+BASE_1,AIDS_Clinical_Trials_Group_Study_175_Original,2139,23,2,Health and Medicine,3.105566218809981
+BASE_2,Balance_Scale_Original,625,4,3,Social Science,5.877551020408164
+BASE_3,Breast_Cancer_Wisconsin_(Diagnostic)_Original,569,30,2,Health and Medicine,1.6839622641509433
+BASE_4,Chess_(King-Rook_vs._King-Pawn)_Original,3196,35,2,Games,1.0929927963326784
+BASE_5,"Connectionist_Bench_(Sonar,_Mines_vs._Rocks)_Original",208,60,2,Physics and Chemistry,1.1443298969072164
+BASE_6,Contraceptive_Method_Choice_Original,1473,9,3,Health and Medicine,1.8888888888888888
+BASE_7,Cryotherapy_Original,90,6,2,Health and Medicine,1.1428571428571428
+BASE_8,DARWIN_Original,174,451,2,Health and Medicine,1.0470588235294118
+BASE_9,Default_of_Credit_Card_Clients_Original,30000,23,2,Business,3.5207956600361663
+BASE_10,Early_Stage_Diabetes_Risk_Prediction_Original,520,16,2,Computer Science,1.6
+BASE_11,Estimation_of_Obesity_Levels_Based_On_Eating_Habits_and_Physical_Condition_Original,2111,16,7,Health and Medicine,1.2904411764705883
+BASE_12,Fertility_Original,100,9,2,Health and Medicine,7.333333333333333
+BASE_13,heart_failure_clinical_records_dataset_Original,299,12,2,Health and Medicine,2.114583333333333
+BASE_14,Hepatitis_C_Virus_(HCV)_for_Egyptian_patients_Original,1385,28,4,Health and Medicine,1.0903614457831323
+BASE_15,Image_Segmentation_Original,210,19,7,Other,1.0
+BASE_16,Immunotherapy_Original,90,8,2,Health and Medicine,3.736842105263158
+BASE_17,Ionosphere_Original,351,34,2,Physics and Chemistry,1.7857142857142858
+BASE_18,Maternal_Health_Risk_Original,1014,6,3,Health and Medicine,1.4926470588235294
+BASE_19,National_Poll_on_Healthy_Aging_(NPHA)_Original,714,14,3,Health and Medicine,2.839694656488549
+BASE_20,non-verbal-tourist_Original,73,22,2,Social Science,9.0
+BASE_21,Pen-Based_Recognition_of_Handwritten_Digits,10992,16,10,Computer Science,1.0843601895734598
+BASE_22,Risk_Factor_Prediction_of_Chronic_Kidney_Disease_Original,200,28,2,Health and Medicine,1.7777777777777777
+BASE_23,Statlog_(German_Credit_Data)_Original,1000,20,2,Social Science,2.333333333333333
+BASE_24,TCGA_InfoWithGrade_Original,839,23,2,Health and Medicine,37.13636363636363
+BASE_25,Thyroid_Diff_Original,383,16,2,Health and Medicine,2.5462962962962963
+BASE_26,User_Knowledge_Modeling_Original,403,5,5,Computer Science,5.375
+BASE_27,Waveform_Database_Generator_(Version_1)_Original,5000,21,3,Physics and Chemistry,1.0297510625379478
+BASE_28,Website_Phishing_Original,1353,9,3,Computer Science,6.815533980582524
