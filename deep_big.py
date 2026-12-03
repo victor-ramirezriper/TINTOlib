@@ -1,129 +1,213 @@
-import os
-import time
-from pathlib import Path
-from datetime import datetime
-import pandas as pd
+# -*- coding: utf-8 -*-
+"""Evaluacion holdout (1 fold) de TINTOlib: salida estandar por dataset y arquitectura.
+
+Instalar como C:\\EXP_TINTO\\deep_big.py. Requiere deep_learning_manager.py actualizado.
+No modifica resultados anteriores ni mezcla ejecuciones distintas.
+"""
 import json
+import re
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 
 from src.project_config import IMAGE_DIR, RESULTS_DIR
 from deep_learning_manager import DeepLearningPipelineManager, fijar_semillas
 
+SEED = 42
+EPOCHS = 10
+BATCH_SIZE = 32
+LEARNING_RATE = 0.001
+ARQUITECTURAS = ("ResNet18", "EfficientNet-B0", "ViT-Tiny")
+
+# Campos medidos que comparten los exportadores y las graficas.
+COLUMNAS = ["Metodo", "Metodo_TINTO", "Fold", "Total_Folds", "Validacion",
+            "Arquitectura", "Accuracy", "F1_Score", "ROC_AUC", "Recall", "Precision",
+            "Balanced_Accuracy", "Tiempo_Entrenamiento_s", "Tiempo_Clasificacion_s",
+            "Tiempo_Evaluacion_s", "Tiempo_Total_s", "Tiempo_s", "Max_RAM_GB",
+            "Avg_CPU_Percent", "Max_VRAM_GB", "GPU_Usage_%",
+            "N_Train", "N_Validacion", "N_Test", "Seed"]
+
+
+def nombre_dataset_desde_lote(lote):
+    """Quita solo sufijos operativos, preservando el nombre real del dataset."""
+    nombre = re.sub(r"_LOTE_?\d+.*$", "", str(lote), flags=re.I)
+    nombre = re.sub(r"_LargeScale.*$", "", nombre, flags=re.I)
+    return nombre
+
+
+def carpeta_unica(nombre_dataset, arquitectura, timestamp=None):
+    ahora = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    base = Path(RESULTS_DIR) / nombre_dataset
+    base.mkdir(parents=True, exist_ok=True)
+    arq = re.sub(r"[^A-Za-z0-9_-]", "_", arquitectura)
+    destino = base / f"{arq}_{ahora}"
+    if destino.exists():
+        raise FileExistsError(f"La ejecución ya existe; no se sobrescribirá: {destino}")
+    destino.mkdir(parents=False, exist_ok=False)
+    return destino
+
+
+def _guardar_csv_atomico(df, ruta):
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    df.to_csv(temporal, index=False, encoding="utf-8-sig")
+    temporal.replace(ruta)
+
+
+def _guardar_json_atomico(datos, ruta):
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    with open(temporal, "w", encoding="utf-8") as f:
+        json.dump(datos, f, indent=2, ensure_ascii=False, allow_nan=False)
+    temporal.replace(ruta)
+
+
+def resultado_estandar(res, metodo, arquitectura):
+    """Un método -> una única fila para el único fold holdout."""
+    if not isinstance(res, dict):
+        raise TypeError(f"{metodo}: el manager no devolvió diccionario")
+    fila = dict(res)
+    fila["Metodo"] = metodo.upper()
+    fila["Metodo_TINTO"] = metodo.upper()
+    fila["Fold"] = 1
+    fila["Total_Folds"] = 1
+    fila["Validacion"] = "Holdout"
+    fila["Arquitectura"] = arquitectura
+    fila["Seed"] = SEED
+    fila["Tiempo_Evaluacion_s"] = fila.get("Tiempo_Clasificacion_s", np.nan)
+    fila["Tiempo_s"] = fila.get("Tiempo_Total_s", np.nan)
+    # No inventar métricas no calculadas: NaN (no 0 ni VRAM como GPU %).
+    for clave in ("Recall", "Precision", "Balanced_Accuracy", "GPU_Usage_%"):
+        fila.setdefault(clave, np.nan)
+    for clave in COLUMNAS:
+        fila.setdefault(clave, np.nan)
+    return {k: fila[k] for k in COLUMNAS}
+
+
+def guardar_progreso(carpeta, registros, parametros, fallos):
+    """Persistencia tras cada método: permite recuperar resultados si falla el siguiente."""
+    if registros:
+        df = pd.DataFrame(registros, columns=COLUMNAS)
+        # Ambos formatos: compatibilidad directa con los scripts de análisis.
+        _guardar_csv_atomico(df, carpeta / "resultados_folds.csv")
+        _guardar_csv_atomico(df, carpeta / "resumen_evaluacion_holdout.csv")
+        # Numérico, sin cadenas como '85.0 ± 3.0'.
+        _guardar_csv_atomico(df, carpeta / "resultados_resumen.csv")
+    _guardar_json_atomico(parametros, carpeta / "experiment.json")
+    _guardar_csv_atomico(pd.DataFrame(fallos, columns=["Metodo", "Error", "Detalle"]),
+                         carpeta / "metodos_fallidos.csv")
+
+
+def encontrar_metodos(ruta_imagenes):
+    """Acepta EXP_X_TRAIN; elimina nombres repetidos y exige TEST correspondiente."""
+    encontrados = {}
+    for d in sorted(ruta_imagenes.iterdir(), key=lambda p: p.name.casefold()):
+        if not d.is_dir():
+            continue
+        m = re.fullmatch(r"EXP_(.+)_TRAIN", d.name, flags=re.I)
+        if m is None:
+            continue
+        nombre = m.group(1).upper()
+        test = ruta_imagenes / f"EXP_{m.group(1)}_TEST"
+        if not test.is_dir():
+            print(f"[AVISO] {nombre}: falta la carpeta TEST; se omite")
+            continue
+        encontrados.setdefault(nombre, nombre)
+    return sorted(encontrados)
+
+
 def menu_interactivo_evaluacion():
     print("=" * 60)
-    print("EVALUACIÓN DE DEEP LEARNING (DATASETS GRANDES - HOLDOUT / 1 FOLD)")
+    print("DEEP LEARNING - DATASETS GRANDES (HOLDOUT / 1 FOLD)")
     print("=" * 60)
-
-    carpeta_experimentos = Path(IMAGE_DIR) / "Experimentos"
-    if not carpeta_experimentos.exists():
-        print("\nNo se encontró la carpeta de Experimentos en Image/")
-        exit()
-
-    lotes = sorted([d.name for d in carpeta_experimentos.iterdir() if d.is_dir()])
+    raiz = Path(IMAGE_DIR) / "Experimentos"
+    if not raiz.is_dir():
+        raise FileNotFoundError(f"No existe: {raiz}")
+    lotes = sorted([p for p in raiz.iterdir() if p.is_dir()], key=lambda p: p.name.casefold())
     if not lotes:
-        print("\nNo hay lotes de experimentos disponibles.")
-        exit()
-        
-    print("\nLotes de experimentos disponibles:")
+        raise FileNotFoundError(f"No hay lotes en {raiz}")
     for i, lote in enumerate(lotes, 1):
-        print(f"  {i}. {lote}")
-    
-    opcion_lote = int(input("\nSelecciona el número del lote a evaluar: ")) - 1
-    lote_seleccionado = lotes[opcion_lote]
-    ruta_lote = carpeta_experimentos / lote_seleccionado
-
-    ruta_imagenes = ruta_lote / "Imagenes" if (ruta_lote / "Imagenes").exists() else ruta_lote
-    
-    metodos_train = sorted([
-        d.name.replace("EXP_", "").replace("_TRAIN", "")
-        for d in ruta_imagenes.iterdir() 
-        if d.is_dir() and d.name.endswith("_TRAIN")
-    ])
-
-    if not metodos_train:
-        print(f"\nNo se encontraron métodos TRAIN en {ruta_lote}")
-        exit()
-
-    print("\nMétodos generados encontrados en este lote:")
-    for i, metodo in enumerate(metodos_train, 1):
-        print(f"  {i}. {metodo}")
-    print(f"  {len(metodos_train) + 1}. TODOS LOS MÉTODOS")
-
-    opcion_met = int(input("\nSelecciona el número del método a evaluar: "))
-    
-    if opcion_met == len(metodos_train) + 1:
-        metodos_a_evaluar = metodos_train
+        print(f"{i}. {lote.name}")
+    seleccion = int(input("Número del lote: "))
+    if not 1 <= seleccion <= len(lotes):
+        raise ValueError("Lote fuera de rango")
+    lote = lotes[seleccion - 1]
+    ruta = lote / "Imagenes" if (lote / "Imagenes").is_dir() else lote
+    metodos = encontrar_metodos(ruta)
+    if not metodos:
+        raise FileNotFoundError(f"No hay pares TRAIN/TEST válidos dentro de {ruta}")
+    for i, metodo in enumerate(metodos, 1):
+        print(f"{i}. {metodo}")
+    print(f"{len(metodos) + 1}. TODOS LOS MÉTODOS")
+    indice = int(input("Número de método: "))
+    if indice == len(metodos) + 1:
+        seleccionados = metodos
+    elif 1 <= indice <= len(metodos):
+        seleccionados = [metodos[indice - 1]]
     else:
-        metodos_a_evaluar = [metodos_train[opcion_met - 1]]
+        raise ValueError("Método fuera de rango")
+    for i, arquitectura in enumerate(ARQUITECTURAS, 1):
+        print(f"{i}. {arquitectura}")
+    indice_red = int(input("Número de arquitectura: "))
+    if not 1 <= indice_red <= len(ARQUITECTURAS):
+        raise ValueError("Arquitectura fuera de rango")
+    return lote.name, ruta, seleccionados, ARQUITECTURAS[indice_red - 1]
 
-    redes_disponibles = ["ResNet18", "EfficientNet-B0", "ViT-Tiny"]
-    print("\nArquitecturas de Redes Neuronales:")
-    for i, red in enumerate(redes_disponibles, 1):
-        print(f"  {i}. {red}")
-        
-    opcion_red = int(input("\nSelecciona el número de la arquitectura: ")) - 1
-    red_seleccionada = redes_disponibles[opcion_red]
 
-    return lote_seleccionado, ruta_imagenes, metodos_a_evaluar, red_seleccionada
+def ejecutar(lote, ruta_imagenes, metodos_a_evaluar, red_seleccionada):
+    fijar_semillas(SEED)
+    ruta_imagenes = Path(ruta_imagenes)
+    dataset = nombre_dataset_desde_lote(lote)
+    carpeta = carpeta_unica(dataset, red_seleccionada)
+    manager = DeepLearningPipelineManager(
+        red_seleccionada=red_seleccionada,
+        epochs=EPOCHS, batch_size=BATCH_SIZE, lr=LEARNING_RATE,
+    )
+    parametros = {
+        "dataset_lote": lote, "dataset": dataset, "red_neuronal": red_seleccionada,
+        "arquitectura": red_seleccionada, "validacion": "Holdout",
+        "n_splits_kfold": 1, "total_folds": 1,
+        "epochs": EPOCHS, "batch_size": BATCH_SIZE, "learning_rate": LEARNING_RATE,
+        "optimizer": "Adam", "loss_function": "CrossEntropyLoss (Weighted)",
+        "estrategia_desbalanceo": "Class_Weights (Balanced)",
+        "seed": SEED, "hardware_utilizado": manager.device.type,
+        "fecha_ejecucion": datetime.now().isoformat(timespec="seconds"),
+        "ruta_imagenes": str(ruta_imagenes),
+        "metodos_evaluados": list(dict.fromkeys(metodos_a_evaluar)),
+        "metodos_completados": [], "metodos_fallidos": [], "estado": "EN_PROGRESO",
+        "formato_metricas": "Accuracy/F1/ROC_AUC en porcentaje; tiempos segundos; memorias GB",
+    }
+    registros, fallos = [], []
+    guardar_progreso(carpeta, registros, parametros, fallos)
+    print(f"\nResultados en: {carpeta}")
+    try:
+        for metodo in dict.fromkeys(metodos_a_evaluar):
+            print(f"\n--- {red_seleccionada} / {metodo} ---")
+            try:
+                res = manager.entrenar_holdout_gran_escala(ruta_imagenes, metodo)
+                fila = resultado_estandar(res, metodo, red_seleccionada)
+                registros.append(fila)
+                parametros["metodos_completados"].append(metodo)
+                print(f"[OK] {metodo} | Accuracy={fila['Accuracy']} | F1={fila['F1_Score']}")
+            except Exception as exc:
+                fallos.append({"Metodo": metodo, "Error": str(exc), "Detalle": traceback.format_exc()})
+                parametros["metodos_fallidos"].append(metodo)
+                print(f"[ERROR] {metodo}: {exc}")
+            finally:
+                guardar_progreso(carpeta, registros, parametros, fallos)
+    except BaseException:
+        parametros["estado"] = "INTERRUMPIDO"
+        guardar_progreso(carpeta, registros, parametros, fallos)
+        raise
+    parametros["estado"] = "COMPLETO" if not fallos and len(registros) == len(set(metodos_a_evaluar)) else "PARCIAL"
+    parametros["fecha_fin"] = datetime.now().isoformat(timespec="seconds")
+    guardar_progreso(carpeta, registros, parametros, fallos)
+    print(f"\nEstado: {parametros['estado']} | {len(registros)} métodos correctos / {len(metodos_a_evaluar)} solicitados")
+    print(f"Carpeta: {carpeta}")
+    return carpeta
 
 
 if __name__ == "__main__":
-    fijar_semillas(42)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
-    lote, ruta_imagenes, metodos_a_evaluar, red_seleccionada = menu_interactivo_evaluacion()
-
-    print("\n" + "=" * 60)
-    print(f"INICIANDO ENTRENAMIENTO Y EVALUACIÓN (GRAN ESCALA)")
-    print(f"Lote     : {lote}")
-    print(f"Red      : {red_seleccionada}")
-    print(f"Métodos  : {metodos_a_evaluar}")
-    print("=" * 60)
-
-    # Instanciar el manager de deep learning
-    manager = DeepLearningPipelineManager(
-        red_seleccionada=red_seleccionada,
-        epochs=10,         
-        batch_size=32,
-        lr=0.001
-    )
-
-    resultados_totales = []
-    metodos_fallidos = []
-
-    for metodo in metodos_a_evaluar:
-        try:
-            print(f"\n--- Evaluando método: {metodo.upper()} ---")
-            
-            # Llamada directa al manager que ya retorna el diccionario completo con tiempos y métricas
-            res = manager.entrenar_holdout_gran_escala(ruta_imagenes, metodo)
-            
-            if isinstance(res, dict):
-                resultados_totales.append(res)
-            else:
-                print(f"[!] Advertencia: El método {metodo} no devolvió un diccionario válido.")
-                
-        except Exception as e:
-            metodos_fallidos.append(metodo)
-            print(f"[!] Error crítico evaluando {metodo}: {e}")
-
-    # Guardar resultados globales en Results/
-    if resultados_totales:
-        nombre_dataset = lote.split("_LargeScale")[0]
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        carpeta_resultados = RESULTS_DIR / "Experimentos_Grandes" / f"{nombre_dataset}_{red_seleccionada}_{timestamp}"
-        carpeta_resultados.mkdir(parents=True, exist_ok=True)
-
-        df_resumen = pd.DataFrame(resultados_totales)
-        ruta_csv = carpeta_resultados / "resumen_evaluacion_holdout.csv"
-        df_resumen.to_csv(ruta_csv, index=False)
-
-        print("\n" + "=" * 60)
-        print("EVALUACIÓN COMPLETADA" if not metodos_fallidos else "EVALUACIÓN PARCIAL: ALGUNOS MÉTODOS FALLARON")
-        print(f"Resultados guardados en: {ruta_csv}")
-        print("=" * 60)
-        print(df_resumen.to_string(index=False))
-        
-    if metodos_fallidos:
-        print(f"[!] Métodos fallidos: {', '.join(metodos_fallidos)}")
-    if not resultados_totales:
-        print("[!] Ningún método terminó correctamente; no se generó resumen.")
+    lote, ruta, metodos, arquitectura = menu_interactivo_evaluacion()
+    ejecutar(lote, ruta, metodos, arquitectura)

@@ -60,8 +60,6 @@ class TintoDataset(Dataset):
         if not np.issubdtype(self.labels.dtype, np.integer):
             raise ValueError("Las etiquetas deben estar codificadas como enteros")
 
-        # La fila de classification.csv corresponde a la fila de etiquetas.csv.
-        # Las subcarpetas 00/01 NO representan necesariamente las clases.
         self.image_files = []
         for ruta in df_class["images"]:
             if pd.isna(ruta):
@@ -153,11 +151,14 @@ class DeepLearningPipelineManager:
             raise ValueError("Etiquetas TRAIN deben ser enteros consecutivos desde 0")
         if not np.isin(dataset_test.labels, clases_unicas).all():
             raise ValueError("TEST contiene clases no presentes en TRAIN")
+            
         indices_train, indices_val = train_test_split(
             np.arange(len(dataset_train)), test_size=0.2, random_state=42,
             stratify=dataset_train.labels)
+            
         train_subset = Subset(dataset_train, indices_train)
         val_subset = Subset(dataset_train, indices_val)
+        
         train_loader = DataLoader(train_subset, batch_size=self.batch_size, shuffle=True, pin_memory=True)
         val_loader = DataLoader(val_subset, batch_size=self.batch_size, shuffle=False, pin_memory=True)
         test_loader = DataLoader(dataset_test, batch_size=self.batch_size, shuffle=False, pin_memory=True)
@@ -180,6 +181,7 @@ class DeepLearningPipelineManager:
 
         mejor_val_loss = float("inf")
         mejores_pesos = None
+        
         for epoch in range(self.epochs):
             modelo.train()
             train_loss_acum = 0.0
@@ -204,16 +206,21 @@ class DeepLearningPipelineManager:
                     inputs, labels = inputs.to(self.device), labels.to(self.device)
                     loss = criterio(modelo(inputs), labels)
                     val_loss_acum += loss.item() * inputs.size(0)
+                    
             val_loss = val_loss_acum / len(val_subset)
             if val_loss < mejor_val_loss:
                 mejor_val_loss = val_loss
                 mejores_pesos = copy.deepcopy(modelo.state_dict())
 
+        # Cargar los mejores pesos del entrenamiento
         modelo.load_state_dict(mejores_pesos)
         tiempo_train = time.perf_counter() - inicio_train
+        
         avg_cpu = sum(cpu_percents) / len(cpu_percents) if cpu_percents else 0
         max_vram = torch.cuda.max_memory_allocated(self.device) / (1024 ** 3) if self.device.type == 'cuda' else 0
 
+        # --- MEDICIÓN DE TIEMPO DE CLASIFICACIÓN / INFERENCIA ---
+        inicio_eval = time.perf_counter()
         modelo.eval()
         y_true, y_pred, y_proba = [], [], []
         
@@ -227,6 +234,8 @@ class DeepLearningPipelineManager:
                 y_true.extend(labels.cpu().numpy())
                 y_pred.extend(preds.cpu().numpy())
                 y_proba.extend(probs.cpu().numpy())
+                
+        tiempo_eval = time.perf_counter() - inicio_eval
 
         y_true, y_pred, y_proba = np.array(y_true), np.array(y_pred), np.array(y_proba)
 
@@ -245,12 +254,18 @@ class DeepLearningPipelineManager:
             "Metodo": metodo,
             "Accuracy": round(acc, 2),
             "F1_Score": round(f1, 2),
-            "ROC_AUC": round(roc, 2) if not np.isnan(roc) else 0.0,
-            "Tiempo_Train_s": round(tiempo_train, 2),
+            "ROC_AUC": round(roc, 2) if np.isfinite(roc) else np.nan,
+            "Tiempo_Entrenamiento_s": round(tiempo_train, 2),
+            "Tiempo_Clasificacion_s": round(tiempo_eval, 2),
+            "Tiempo_Total_s": round(tiempo_train + tiempo_eval, 2),
             "Max_RAM_GB": round(max_ram, 2),
             "Avg_CPU_Percent": round(avg_cpu, 2),
-            "Max_VRAM_GB": round(max_vram, 2)
+            "Max_VRAM_GB": round(max_vram, 2) if self.device.type == "cuda" else np.nan,
+            "GPU_Usage_%": np.nan,  # Sin monitor de utilizacion GPU, no inventar porcentajes
+            "N_Train": len(train_subset),
+            "N_Validacion": len(val_subset),
+            "N_Test": len(dataset_test)
         }
 
-        print(f"[+] Éxito {metodo} -> Acc: {acc:.2f}% | F1: {f1:.2f}% | Tiempo: {tiempo_train:.2f}s")
+        print(f"[+] Éxito {metodo} -> Acc: {acc:.2f}% | F1: {f1:.2f}% | Train: {tiempo_train:.2f}s | Eval: {tiempo_eval:.2f}s")
         return resultado_final

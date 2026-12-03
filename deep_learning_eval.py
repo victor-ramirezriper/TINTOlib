@@ -79,9 +79,7 @@ class TintoDataset(Dataset):
         if len(set(self.image_files)) != len(self.image_files):
             raise ValueError("Hay rutas de imágenes duplicadas en classification.csv")
 
-        # ========================================================
-        # CARGA PREVIA EN RAM (Evita cuello de botella del SSD)
-        # ========================================================
+        # CARGA PREVIA EN RAM 
         self.cached_images = []
         from PIL import Image
         for img_path in self.image_files:
@@ -434,4 +432,4 @@ if __name__ == "__main__":
             resumen_total, folds_totales, historial_total, predicciones_totales, PARAMETROS_EXP
         )
     
-    print("\nPROCESO FINALIZADO.")
+    print("\nPROCESO FINALIZADO.")  
